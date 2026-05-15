@@ -5,7 +5,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models import Message, Thread
+from app.models import Attachment, GeneratedImage, Message, Thread
 
 
 async def create_thread(db: AsyncSession, user_id: uuid.UUID, title: str = "New Chat") -> Thread:
@@ -29,7 +29,10 @@ async def get_thread_with_messages(db: AsyncSession, user_id: uuid.UUID, thread_
     result = await db.execute(
         select(Thread)
         .where(Thread.id == thread_id, Thread.user_id == user_id)
-        .options(selectinload(Thread.messages))
+        .options(
+            selectinload(Thread.messages).selectinload(Message.attachments),
+            selectinload(Thread.messages).selectinload(Message.generated_images),
+        )
     )
     return result.scalar_one_or_none()
 
@@ -55,6 +58,7 @@ async def delete_thread(db: AsyncSession, user_id: uuid.UUID, thread_id: uuid.UU
     thread = result.scalar_one_or_none()
     if not thread:
         return False
+
     await db.execute(delete(Message).where(Message.thread_id == thread_id))
     await db.delete(thread)
     await db.commit()

@@ -73,7 +73,35 @@ async def get_thread(
         created_at=thread.created_at,
         updated_at=thread.updated_at,
         messages=[
-            {"role": m.role, "content": m.content, "created_at": m.created_at.isoformat()}
+            {
+                "role": m.role,
+                "content": m.content,
+                "created_at": m.created_at.isoformat(),
+                "attachments": [
+                    {
+                        "id": str(a.id),
+                        "attachment_type": a.attachment_type,
+                        "file_name": a.file_name,
+                        "mime_type": a.mime_type,
+                        "file_size": a.file_size,
+                        "url": f"/api/attachments/{a.id}/file",
+                        "indexing_status": a.indexing_status,
+                    }
+                    for a in (m.attachments if hasattr(m, "attachments") and m.attachments else [])
+                ],
+                "generated_images": [
+                    {
+                        "id": str(g.id),
+                        "prompt": g.prompt,
+                        "file_name": g.file_name,
+                        "mime_type": g.mime_type,
+                        "width": g.width,
+                        "height": g.height,
+                        "url": f"/api/images/{g.id}/file",
+                    }
+                    for g in (m.generated_images if hasattr(m, "generated_images") and m.generated_images else [])
+                ],
+            }
             for m in messages
         ],
     )

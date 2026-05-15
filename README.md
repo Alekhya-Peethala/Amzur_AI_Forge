@@ -133,3 +133,30 @@ Open http://localhost:5173 in your browser.
 - Domain-restricted authentication (Amzur/Stackyon employees only)
 - JWT in httpOnly cookie (XSS-safe)
 - Dark mode support via Tailwind `dark:` variants
+
+## Conversation Memory (Last 5 Exchanges)
+
+Each assistant response is generated with context from the **last 5 user-assistant exchanges** (10 messages) in the same thread. This gives the model short-term conversational memory without loading unbounded history.
+
+### How it works
+
+1. When a message arrives, the backend saves it to the DB, then fetches the most recent 10 messages from that thread (filtered by `user_id` and `thread_id`).
+2. These messages are converted to LangChain `HumanMessage`/`AIMessage` objects and injected into the prompt's `history` placeholder.
+3. The model sees: **system prompt → last 5 exchanges → current user message**.
+4. If fewer than 5 exchanges exist (new thread), all available history is used.
+
+### Guardrails
+
+- **User isolation**: The DB query filters by both `user_id` and `thread_id` — no cross-user or cross-thread leakage.
+- **Token control**: History is bounded to exactly 10 messages regardless of thread length.
+- **Server-side only**: Memory is fetched from the database on every request (per AD-05). The frontend does not send history.
+
+### Code areas updated
+
+| File | Change |
+|------|--------|
+| `backend/app/services/chat.py` | Added `fetch_thread_memory()`, updated `get_chat_response()` and `stream_chat_response()` to fetch history from DB instead of accepting client-sent history |
+| `backend/app/api/chat.py` | Passes `db`, `user_id`, `thread_id` to service functions instead of `request.history` |
+| `frontend/src/lib/api.js` | Removed `history` parameter from `sendMessage()` and `streamMessage()` |
+| `frontend/src/App.jsx` | Removed client-side history construction from `handleSend()` |
+| `backend/tests/test_memory.py` | Unit and integration tests for the memory feature |

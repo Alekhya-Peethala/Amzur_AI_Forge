@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import ChatMessage from "./components/chat/ChatMessage.jsx";
 import InputBar from "./components/chat/InputBar.jsx";
 import Login from "./pages/Login.jsx";
-import { getMe, getThreads, getThreadMessages, renameThread, deleteThread, logout, streamMessage } from "./lib/api.js";
+import { getMe, getThreads, getThreadMessages, renameThread, deleteThread, logout, streamMessage, streamRespond, uploadAttachment, generateImage, uploadPDF, getSQLSchemas, streamSQLQuery } from "./lib/api.js";
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -13,6 +13,10 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [editingThreadId, setEditingThreadId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
+  const [dbMode, setDbMode] = useState(false);
+  const [dbSchemas, setDbSchemas] = useState([]);
+  const [selectedSchema, setSelectedSchema] = useState("");
+  const [schemasLoading, setSchemaLoading] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -51,6 +55,29 @@ export default function App() {
     setThreads([]);
     setMessages([]);
     setActiveThreadId(null);
+    setDbMode(false);
+    setDbSchemas([]);
+    setSelectedSchema("");
+  }
+
+  async function toggleDbMode() {
+    const newMode = !dbMode;
+    setDbMode(newMode);
+    if (newMode && dbSchemas.length === 0) {
+      setSchemaLoading(true);
+      try {
+        const data = await getSQLSchemas();
+        setDbSchemas(data.schemas || []);
+        if (data.schemas?.length > 0 && !selectedSchema) {
+          setSelectedSchema(data.schemas[0]);
+        }
+      } catch (e) {
+        console.error("Failed to load schemas:", e);
+        setDbSchemas([]);
+      } finally {
+        setSchemaLoading(false);
+      }
+    }
   }
 
   async function selectThread(thread) {
@@ -58,7 +85,12 @@ export default function App() {
     try {
       const data = await getThreadMessages(thread.id);
       setMessages(
-        (data.messages || []).map((m) => ({ role: m.role, content: m.content }))
+        (data.messages || []).map((m) => ({
+          role: m.role,
+          content: m.content,
+          attachments: m.attachments || [],
+          generatedImages: m.generated_images || [],
+        }))
       );
     } catch (e) {
       console.error("Failed to load messages:", e);
@@ -96,28 +128,188 @@ export default function App() {
     }
   }
 
+  async function handleAttach(files, text) {
+    setIsLoading(true);
+    let threadId = activeThreadId;
+    const originalText = text || "";
+    try {
+      // Separate PDF files from other files
+      const pdfFiles = files.filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+      const otherFiles = files.filter((f) => f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf"));
+
+      const uploadedNames = [];
+
+      // Upload PDFs via RAG endpoint
+      for (const file of pdfFiles) {
+        const sendText = uploadedNames.length === 0 ? originalText : "";
+        setMessages((prev) => [
+          ...prev,
+          { role: "user", content: sendText || `[Uploaded PDF: ${file.name}]`, attachments: [], generatedImages: [] },
+          { role: "assistant", content: `Indexing **${file.name}**...`, attachments: [], generatedImages: [] },
+        ]);
+        const result = await uploadPDF(file, threadId, sendText);
+        if (result.thread_id) {
+          threadId = result.thread_id;
+          setActiveThreadId(threadId);
+        }
+        uploadedNames.push(file.name);
+      }
+
+      // Upload non-PDF files via regular attachment endpoint
+      let sendText = pdfFiles.length === 0 ? originalText : "";
+      for (const file of otherFiles) {
+        const result = await uploadAttachment(file, threadId, sendText);
+        if (result.thread_id) {
+          threadId = result.thread_id;
+          setActiveThreadId(threadId);
+        }
+        uploadedNames.push(file.name);
+        sendText = "";
+      }
+
+      // Reload thread messages to show all saved messages
+      if (threadId) {
+        const data = await getThreadMessages(threadId);
+        const loadedMsgs = (data.messages || []).map((m) => ({
+          role: m.role,
+          content: m.content,
+          attachments: m.attachments || [],
+          generatedImages: m.generated_images || [],
+        }));
+        setMessages(loadedMsgs);
+
+        // If there are non-PDF attachments, trigger AI analysis via streamRespond
+        if (otherFiles.length > 0) {
+          const prompt = originalText
+            ? originalText
+            : `Please analyze the attached file(s): ${uploadedNames.join(", ")}. Provide a brief summary and key points.`;
+
+          setMessages((prev) => [...prev, { role: "assistant", content: "", attachments: [] }]);
+
+          const result = await streamRespond(prompt, threadId, (partial) => {
+            setMessages((prev) => [
+              ...prev.slice(0, -1),
+              { role: "assistant", content: partial, attachments: [] },
+            ]);
+          });
+
+          if (result.threadId) {
+            setActiveThreadId(result.threadId);
+          }
+        }
+      }
+      loadThreads();
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: `Upload error: ${error.message}`, attachments: [] },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  function isImageGenRequest(msg) {
+    const lower = msg.toLowerCase().trim();
+    const prefixes = ["/imagine ", "generate an image", "generate image", "create an image", "create image", "draw ", "paint "];
+    if (prefixes.some((p) => lower.startsWith(p))) return true;
+    const genVerbs = ["generate", "create", "make", "draw", "paint", "design", "produce", "want", "need", "give me", "show me", "get me"];
+    const genNouns = ["image", "picture", "photo", "illustration", "artwork", "painting", "portrait", "visual"];
+    return genVerbs.some((v) => lower.includes(v)) && genNouns.some((n) => lower.includes(n));
+  }
+
   async function handleSend(text) {
-    const userMsg = { role: "user", content: text };
+    const userMsg = { role: "user", content: text, attachments: [], generatedImages: [] };
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setIsLoading(true);
 
-    const history = updatedMessages.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
+    // Database query mode
+    if (dbMode && selectedSchema) {
+      try {
+        let sqlMeta = null;
+        setMessages([...updatedMessages, { role: "assistant", content: "Querying database...", attachments: [], generatedImages: [], sqlMeta: null }]);
+
+        const result = await streamSQLQuery(
+          text,
+          selectedSchema,
+          activeThreadId,
+          (meta) => {
+            sqlMeta = meta;
+            setMessages([
+              ...updatedMessages,
+              { role: "assistant", content: "", attachments: [], generatedImages: [], sqlMeta: meta },
+            ]);
+          },
+          (partial) => {
+            setMessages([
+              ...updatedMessages,
+              { role: "assistant", content: partial, attachments: [], generatedImages: [], sqlMeta },
+            ]);
+          }
+        );
+
+        if (result.threadId && !activeThreadId) {
+          setActiveThreadId(result.threadId);
+        }
+        loadThreads();
+      } catch (error) {
+        setMessages([
+          ...updatedMessages,
+          { role: "assistant", content: `Database query error: ${error.message}`, attachments: [], generatedImages: [] },
+        ]);
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // Check if this is an image generation request
+    if (isImageGenRequest(text)) {
+      try {
+        setMessages([...updatedMessages, { role: "assistant", content: "Generating image...", attachments: [], generatedImages: [] }]);
+
+        const result = await generateImage(text, activeThreadId);
+
+        if (result.thread_id && !activeThreadId) {
+          setActiveThreadId(result.thread_id);
+        }
+
+        // Reload thread messages to get the full state including generated image
+        const threadId = result.thread_id || activeThreadId;
+        if (threadId) {
+          const data = await getThreadMessages(threadId);
+          setMessages(
+            (data.messages || []).map((m) => ({
+              role: m.role,
+              content: m.content,
+              attachments: m.attachments || [],
+              generatedImages: m.generated_images || [],
+            }))
+          );
+        }
+        loadThreads();
+      } catch (error) {
+        setMessages([
+          ...updatedMessages,
+          { role: "assistant", content: `Image generation failed: ${error.message}`, attachments: [], generatedImages: [] },
+        ]);
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
 
     try {
-      setMessages([...updatedMessages, { role: "assistant", content: "" }]);
+      setMessages([...updatedMessages, { role: "assistant", content: "", attachments: [], generatedImages: [] }]);
 
       const result = await streamMessage(
         text,
-        history.slice(0, -1),
         activeThreadId,
         (partial) => {
           setMessages([
             ...updatedMessages,
-            { role: "assistant", content: partial },
+            { role: "assistant", content: partial, attachments: [], generatedImages: [] },
           ]);
         }
       );
@@ -130,7 +322,7 @@ export default function App() {
     } catch (error) {
       setMessages([
         ...updatedMessages,
-        { role: "assistant", content: `Error: ${error.message}` },
+        { role: "assistant", content: `Error: ${error.message}`, attachments: [], generatedImages: [] },
       ]);
     } finally {
       setIsLoading(false);
@@ -242,10 +434,41 @@ export default function App() {
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
         <header className="border-b px-6 py-4 bg-white dark:bg-gray-900">
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
-            Amzur AI Chat
-          </h1>
-          <p className="text-sm text-gray-500">Powered by Gemini via LiteLLM</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
+                Amzur AI Chat
+              </h1>
+              <p className="text-sm text-gray-500">Powered by Gemini via LiteLLM</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <span className={`text-xs font-medium ${dbMode ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400"}`}>
+                  DB Query
+                </span>
+                <button
+                  onClick={toggleDbMode}
+                  className={`relative w-10 h-5 rounded-full transition-colors ${dbMode ? "bg-emerald-500" : "bg-gray-300 dark:bg-gray-600"}`}
+                >
+                  <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${dbMode ? "translate-x-5" : ""}`} />
+                </button>
+              </label>
+              {dbMode && (
+                <select
+                  value={selectedSchema}
+                  onChange={(e) => setSelectedSchema(e.target.value)}
+                  disabled={schemasLoading}
+                  className="text-sm border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 bg-white dark:bg-gray-800 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                >
+                  {schemasLoading && <option>Loading...</option>}
+                  {!schemasLoading && dbSchemas.length === 0 && <option>No databases</option>}
+                  {dbSchemas.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
         </header>
 
         <main className="flex-1 overflow-y-auto px-6 py-4">
@@ -255,12 +478,12 @@ export default function App() {
             </div>
           )}
           {messages.map((msg, i) => (
-            <ChatMessage key={i} role={msg.role} content={msg.content} />
+            <ChatMessage key={i} role={msg.role} content={msg.content} attachments={msg.attachments} generatedImages={msg.generatedImages} sqlMeta={msg.sqlMeta} />
           ))}
           <div ref={messagesEndRef} />
         </main>
 
-        <InputBar onSend={handleSend} disabled={isLoading} />
+        <InputBar onSend={handleSend} onAttach={handleAttach} disabled={isLoading} />
       </div>
     </div>
   );

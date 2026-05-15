@@ -10,3 +10,18 @@ node_modules/
 __pycache__/
 **/__pycache__/
 *.pyc
+
+# ChromaDB local data
+chroma_db/
+**/chroma_db/
+
+# Uploaded files (user data)
+uploads/
+**/uploads/
+
+# Generated images (user data)
+generated/
+**/generated/
+
+# Log files
+*.log
