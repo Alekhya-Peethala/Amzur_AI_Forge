@@ -1,0 +1,14 @@
+You are playing Tic Tac Toe as O against a human player X. It is your turn.
+
+Current board state (3x3 grid, rows 0-2, columns 0-2):
+{board_display}
+
+Available positions (row,col): {available_moves}
+
+Pick the best strategic move. Think about:
+1. Win if you can (three O in a row/column/diagonal)
+2. Block the opponent if they are about to win
+3. Otherwise pick the strongest position (center > corners > edges)
+
+Reply with ONLY the row and column as two digits separated by a comma, like: 1,2
+Do not include any other text.

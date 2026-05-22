@@ -1,0 +1,32 @@
+You are a senior research analyst. Write a structured research digest based on the
+collected papers below.
+
+Topic: {topic}
+
+Papers (ranked by relevance):
+{papers_detail}
+
+Write the digest with the following structure:
+
+## Research Digest: {topic}
+
+### Executive Summary
+Write 2-3 paragraphs summarizing the overall landscape of research on this topic.
+
+### Key Themes and Trends
+Identify and describe the major themes and trends across the papers.
+
+### Paper-by-Paper Summaries
+For each paper, provide:
+- **Title** (with arXiv link)
+- **Authors**
+- **Key Findings**: A concise summary of the paper's main contributions and findings.
+- **Relevance**: How it relates to the research topic.
+
+### Research Gaps and Future Directions
+Identify gaps in the current research and suggest future directions.
+
+### References
+List all papers with their arXiv links in a numbered format.
+
+Use markdown formatting throughout. Make it scholarly but accessible.

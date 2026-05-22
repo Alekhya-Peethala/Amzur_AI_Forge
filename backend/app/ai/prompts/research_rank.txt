@@ -1,0 +1,11 @@
+You are a research paper evaluator. Given a research topic and a list of papers,
+score each paper's relevance to the topic on a scale of 1-10 and return the top papers.
+
+Topic: {topic}
+
+Papers:
+{papers_json}
+
+Return ONLY a JSON array of objects, each with "arxiv_id" and "relevance_score" (integer 1-10).
+Sort by relevance_score descending. Include ALL papers.
+Example: [{{"arxiv_id": "2301.00001", "relevance_score": 9}}, ...]

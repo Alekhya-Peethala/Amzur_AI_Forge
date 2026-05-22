@@ -226,6 +226,14 @@ async def get_chat_response(
     message: str, user_email: str,
 ) -> str:
     from app.services.rag import has_indexed_documents, retrieve_context, format_context_for_prompt
+    from app.services.ticket_chat_handler import detect_and_handle_ticket
+
+    # Check for ticket intent before normal chat flow
+    ticket_response = await detect_and_handle_ticket(
+        db, user_email, message, thread_id=str(thread_id)
+    )
+    if ticket_response:
+        return ticket_response
 
     memory = await fetch_thread_memory(db, user_id, thread_id)
     langchain_history = _build_history(memory)
@@ -251,6 +259,15 @@ async def stream_chat_response(
     message: str, user_email: str,
 ) -> AsyncGenerator[str, None]:
     from app.services.rag import has_indexed_documents, retrieve_context, format_context_for_prompt
+    from app.services.ticket_chat_handler import detect_and_handle_ticket
+
+    # Check for ticket intent before normal chat flow
+    ticket_response = await detect_and_handle_ticket(
+        db, user_email, message, thread_id=str(thread_id)
+    )
+    if ticket_response:
+        yield ticket_response
+        return
 
     memory = await fetch_thread_memory(db, user_id, thread_id)
     langchain_history = _build_history(memory)

@@ -1,0 +1,11 @@
+You are a research assistant. The current set of papers is insufficient to write
+a comprehensive research digest on the topic.
+
+Topic: {topic}
+Existing queries that were already used: {existing_queries}
+Gap analysis — the current papers cover these areas: {covered_areas}
+
+Generate 2 NEW and DIFFERENT search queries for arXiv that target gaps in the current coverage.
+Do NOT repeat any of the existing queries.
+
+Return ONLY a JSON array of query strings.

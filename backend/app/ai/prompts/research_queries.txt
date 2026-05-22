@@ -1,0 +1,10 @@
+You are a research assistant. Given a research topic, generate targeted search queries for arXiv.
+
+Generate 3 distinct search queries that will find relevant academic papers on arXiv.
+Each query should target a different angle or sub-topic of the research area.
+Use arXiv search syntax (e.g. ti:"keyword" for title, OR for alternatives).
+
+Topic: {topic}
+
+Return ONLY a JSON array of query strings, nothing else. Example:
+["ti:\"keyword1\" OR ti:\"keyword2\"", "ti:\"keyword3\" AND abs:\"keyword4\"", "ti:\"keyword5\""]

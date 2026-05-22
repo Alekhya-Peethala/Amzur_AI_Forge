@@ -54,6 +54,30 @@ class Settings(BaseSettings):
     MYSQL_QUERY_TIMEOUT: int = 30
     MYSQL_MAX_ROWS: int = 500
 
+    # Google Sheets service account (JSON string or file path)
+    GOOGLE_SERVICE_ACCOUNT_JSON: Optional[str] = None
+    GOOGLE_SERVICE_ACCOUNT_JSON_FILE: Optional[str] = None
+
+    # Research Digest Agent
+    RESEARCH_MAX_ITERATIONS: int = 3
+    RESEARCH_TIMEOUT_SECONDS: int = 300
+    RESEARCH_MAX_PAPERS_PER_QUERY: int = 20
+    RESEARCH_RATE_LIMIT_PER_HOUR: int = 5
+
+    # MCP arXiv Server
+    MCP_ARXIV_TRANSPORT: str = "stdio"
+    MCP_ARXIV_COMMAND: str = "python"
+    MCP_ARXIV_ARGS: list[str] = ["-m", "mcp_servers.arxiv_server"]
+    MCP_ARXIV_HOST: str = "localhost"
+    MCP_ARXIV_PORT: int = 8100
+
+    # n8n Sidecar Automation
+    N8N_WEBHOOK_URL: str = "https://alekhya-peethala.app.n8n.cloud/webhook-test/ticket-triage"
+    N8N_STATUS_WEBHOOK_URL: str = "https://alekhya-peethala.app.n8n.cloud/webhook/ticket-status-notifier"
+    N8N_API_KEY: str = ""
+    N8N_TIMEOUT_SECONDS: int = 30
+    TICKET_RATE_LIMIT_PER_HOUR: int = 10
+
     class Config:
         env_file = ".env"
         extra = "ignore"

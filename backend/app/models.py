@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -111,3 +111,38 @@ class GeneratedImage(Base):
     )
 
     message: Mapped["Message"] = relationship(back_populates="generated_images")
+
+
+class ResearchDigest(Base):
+    __tablename__ = "research_digests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    thread_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("threads.id", ondelete="SET NULL"), nullable=True)
+    topic: Mapped[str] = mapped_column(Text, nullable=False)
+    search_queries_used: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    papers_found_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    iteration_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    digest_content: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="completed")
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="tool")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class TicTacToeGame(Base):
+    __tablename__ = "tictactoe_games"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    board: Mapped[str] = mapped_column(Text, nullable=False, default='[["","",""],["","",""],["","",""]]')
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="in_progress")
+    moves_history: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    winner: Mapped[Optional[str]] = mapped_column(String(1), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )

@@ -25,3 +25,6 @@ generated/
 
 # Log files
 *.log
+
+# Temp output files
+output.txt

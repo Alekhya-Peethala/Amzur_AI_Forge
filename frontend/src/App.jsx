@@ -1,6 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import ChatMessage from "./components/chat/ChatMessage.jsx";
 import InputBar from "./components/chat/InputBar.jsx";
+import SpreadsheetModal from "./components/spreadsheet/SpreadsheetModal.jsx";
+import ResearchModal from "./components/research/ResearchModal.jsx";
+import ResearchMCPModal from "./components/research/ResearchMCPModal.jsx";
+import { TicTacToeModal } from "./components/tictactoe/TicTacToeModal.jsx";
+import TicketsModal from "./components/tickets/TicketsModal.jsx";
 import Login from "./pages/Login.jsx";
 import { getMe, getThreads, getThreadMessages, renameThread, deleteThread, logout, streamMessage, streamRespond, uploadAttachment, generateImage, uploadPDF, getSQLSchemas, streamSQLQuery } from "./lib/api.js";
 
@@ -17,6 +22,11 @@ export default function App() {
   const [dbSchemas, setDbSchemas] = useState([]);
   const [selectedSchema, setSelectedSchema] = useState("");
   const [schemasLoading, setSchemaLoading] = useState(false);
+  const [showSpreadsheet, setShowSpreadsheet] = useState(false);
+  const [showResearch, setShowResearch] = useState(false);
+  const [showResearchMCP, setShowResearchMCP] = useState(false);
+  const [showTicTacToe, setShowTicTacToe] = useState(false);
+  const [showTickets, setShowTickets] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -345,12 +355,57 @@ export default function App() {
     <div className="flex h-screen bg-white dark:bg-gray-900">
       {/* Sidebar */}
       <aside className="w-72 border-r bg-gray-50 dark:bg-gray-800 flex flex-col">
-        <div className="p-4 border-b">
+        <div className="p-4 border-b space-y-2">
           <button
             onClick={startNewChat}
             className="w-full py-2 px-4 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors"
           >
             + New Chat
+          </button>
+          <button
+            onClick={() => setShowSpreadsheet(true)}
+            className="w-full py-2 px-4 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-1.5"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Spreadsheet
+          </button>
+          <button
+            onClick={() => setShowResearch(true)}
+            className="w-full py-2 px-4 bg-purple-600 text-white rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors flex items-center justify-center gap-1.5"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            Research
+          </button>
+          <button
+            onClick={() => setShowResearchMCP(true)}
+            className="w-full py-2 px-4 bg-cyan-600 text-white rounded-xl text-sm font-medium hover:bg-cyan-700 transition-colors flex items-center justify-center gap-1.5"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            Research (MCP)
+          </button>
+          <button
+            onClick={() => setShowTicTacToe(true)}
+            className="w-full py-2 px-4 bg-orange-600 text-white rounded-xl text-sm font-medium hover:bg-orange-700 transition-colors flex items-center justify-center gap-1.5"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Tic Tac Toe
+          </button>
+          <button
+            onClick={() => setShowTickets(true)}
+            className="w-full py-2 px-4 bg-rose-600 text-white rounded-xl text-sm font-medium hover:bg-rose-700 transition-colors flex items-center justify-center gap-1.5"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+            </svg>
+            Support Tickets
           </button>
         </div>
         <nav className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -485,6 +540,12 @@ export default function App() {
 
         <InputBar onSend={handleSend} onAttach={handleAttach} disabled={isLoading} />
       </div>
+
+      {showSpreadsheet && <SpreadsheetModal onClose={() => setShowSpreadsheet(false)} />}
+      {showResearch && <ResearchModal onClose={() => setShowResearch(false)} />}
+      {showResearchMCP && <ResearchMCPModal onClose={() => setShowResearchMCP(false)} />}
+      {showTicTacToe && <TicTacToeModal onClose={() => setShowTicTacToe(false)} />}
+      {showTickets && <TicketsModal onClose={() => setShowTickets(false)} activeThreadId={activeThreadId} />}
     </div>
   );
 }
